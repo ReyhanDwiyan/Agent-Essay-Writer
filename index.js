@@ -26,13 +26,15 @@ app.get('/', (req, res) => {
 app.post('/api/generate-essay', async (req, res) => {
   try {
     const { 
-      topic, 
       language = "id", 
       word_count = 500, 
       tone = "akademis", 
       context_data = "", 
-      references_needed = false 
+      references_needed = false,
+      payload
     } = req.body;
+
+    const topic = req.body.topic || (payload && payload.raw_text);
 
     if (!topic) {
       return res.status(400).json({ status: "error", message: "Parameter 'topic' wajib diisi" });
