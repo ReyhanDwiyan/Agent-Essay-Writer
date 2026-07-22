@@ -6,7 +6,11 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const app = express();
 const port = process.env.PORT || 3000;
 
-app.use(cors());
+app.use(cors({
+  origin: 'https://jokitugas.bananaunion.web.id',
+  methods: ['POST', 'GET', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use(express.json());
 
 // Inisialisasi SDK Gemini API
@@ -26,6 +30,7 @@ app.get('/', (req, res) => {
 app.post('/api/generate-essay', async (req, res) => {
   try {
     const { 
+      task_id = "unknown",
       language = "id", 
       word_count = 500, 
       tone = "akademis", 
@@ -34,10 +39,15 @@ app.post('/api/generate-essay', async (req, res) => {
       payload
     } = req.body;
 
-    const topic = req.body.topic || (payload && payload.raw_text);
+    const topic = req.body.topic || (payload && payload.raw_text) || (payload && payload.keyword);
 
     if (!topic) {
-      return res.status(400).json({ status: "error", message: "Parameter 'topic' wajib diisi" });
+      return res.status(400).json({ 
+        status: "error",
+        task_id: task_id,
+        data: null,
+        message: "Parameter 'topic' atau payload.raw_text wajib diisi" 
+      });
     }
 
     // Menyusun Prompt yang sangat spesifik (System Prompting untuk Esai)
@@ -93,15 +103,21 @@ PENTING: Output Anda HANYA boleh dalam format JSON yang valid, tanpa teks awalan
     // Mengembalikan response (termasuk meta-data) ke Orchestrator/User
     res.json({
       status: "success",
-      data: essayData
+      task_id: task_id,
+      data: {
+        result: JSON.stringify(essayData),
+        file_url: null
+      },
+      message: "Pemrosesan berhasil"
     });
 
   } catch (error) {
     console.error("Error saat menghasilkan esai:", error);
     res.status(500).json({ 
       status: "error", 
-      message: "Gagal menghasilkan esai", 
-      details: error.message 
+      task_id: req.body && req.body.task_id ? req.body.task_id : "unknown",
+      data: null,
+      message: "Gagal menghasilkan esai: " + error.message 
     });
   }
 });
